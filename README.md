@@ -4,12 +4,22 @@ by 梅子壳 · Chrome 扩展 · v0.5.3
 
 在 Wayfair 美国站浏览商品时，查看平台销量标记、估算供货价与利润、换算尺寸。搜索页支持筛选竞品、收藏和批量复制到 Excel 或 WPS。
 
+## [⬇ 点击下载最新版插件 ZIP](https://github.com/meidefanshenzhan/wayfairhelper/releases/latest/download/WayfairHelper.zip)
+
+[查看 Releases](https://github.com/meidefanshenzhan/wayfairhelper/releases/latest) · [更新已有插件](#更新和排查) · [买家账号与评论读取](#买家账号与评论读取) · [更新日志](CHANGELOG.md)
+
 ## 安装
 
-1. 在本仓库点击绿色 **Code** 按钮，选择 **Download ZIP**，解压到长期保留的文件夹。
+1. 点击上方下载链接，解压 WayfairHelper.zip，将 WayfairHelper 文件夹放在长期保留的位置。
 2. 在 Chrome 地址栏输入 `chrome://extensions`，打开右上角的 **开发者模式**。
 3. 点击 **加载已解压的扩展程序**，选择直接包含 `manifest.json` 的那一层文件夹。
 4. 刷新已打开的 Wayfair 商品页。左下角出现「运营助手」即安装成功。查看完整评论可能需要登录 Wayfair 买家账号。
+
+## 买家账号与评论读取
+
+- **查看平台销量**　打开商品页即可读取页面提供的 5 天售出标记。缺少标记的商品会尝试用评论估算。
+- **读取最新评论**　建议先在同一 Chrome 用户配置中登录 Wayfair 买家账号，再刷新商品页并滚动到评论区。插件沿用当前登录状态，自动尝试获取最新 10 条评论，无需在插件中输入账号密码。
+- **查找首评**　需要长期日均时再点「查首评」。插件会逐页请求评论，评论越多，请求越多。遇到访问限制请停止查询，也可以在详情中手填首评日期和总评论数。登录后仍可能受页面展示范围限制。
 
 ## 从选品到核算
 
@@ -44,7 +54,10 @@ by 梅子壳 · Chrome 扩展 · v0.5.3
 
 ## 更新和排查
 
-下载新版并解压，将文件覆盖到原安装目录。在 `chrome://extensions` 点击本扩展的重新加载按钮，再刷新商品页。保留原目录和扩展有助于保留本地数据。卸载扩展可能清除收藏和设置。
+1. [下载最新版](https://github.com/meidefanshenzhan/wayfairhelper/releases/latest/download/WayfairHelper.zip) 并解压。
+2. 将新版文件夹内的全部文件复制到原安装目录，选择替换同名文件。确认 manifest.json 仍在原位置，避免多套一层文件夹。
+3. 打开 chrome://extensions，点击「Wayfair运营助手」卡片右下角的 **↻ 重新加载**。页面顶部的「更新」按钮无法下载 GitHub 新版。
+4. 确认版本号并刷新 Wayfair 网页。建议保留原安装目录，卸载可能清除收藏和本地设置。
 
 若评论一直等待加载，滚动到评论区，尝试将排序切换为 **Latest**。页面结构、地区、登录状态及商品类型都会影响字段识别。
 
