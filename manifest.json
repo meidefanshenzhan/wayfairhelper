@@ -3,7 +3,7 @@
   "name": "Wayfair运营助手",
   "author": "梅子壳",
   "description": "在商品页看销量、换算单位和估算利润，在搜索页筛选、排序并复制竞品数据。完整评论可能需要登录买家账号。 by 梅子壳",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "permissions": [
     "storage"
   ],
@@ -46,5 +46,8 @@
   "options_page": "desk.html",
   "background": {
     "service_worker": "background.js"
-  }
+  },
+  "host_permissions": [
+    "https://assets.wfcdn.com/*"
+  ]
 }

@@ -9,7 +9,7 @@ function mountCalculator(root) {
       .tools button {font-size:12px}
       output {display:block;color:#702092;font-weight:650;padding:4px 0}
     </style>
-    <div class="tools"><button id="copy">复制商品</button><button id="save">☆ 收藏</button><button id="desk">工作台 ↗</button></div>
+    <div class="tools"><button id="copy">复制详情</button><button id="excel">带图 Excel</button><button id="save">☆ 收藏</button><button id="desk">工作台 ↗</button></div>
     <details><summary>产品与包装规格</summary>
       <small id="dimensions" style="white-space:pre-line;line-height:1.9"></small>
     </details>
@@ -99,7 +99,8 @@ function mountCalculator(root) {
     mode();
   });
   el('desk').onclick = ()=>chrome.runtime.sendMessage('desk');
-  el('copy').onclick = ()=>wf.copy(el('copy'),[item]);
+  el('copy').onclick = ()=>wf.copy(el('copy'),[item],true);
+  el('excel').onclick = ()=>wf.excel([item],true);
   el('save').onclick = async ()=>{
     if (!item) return;
     const saved = (await chrome.storage.local.get(key))[key];
@@ -119,7 +120,7 @@ function mountCalculator(root) {
       el('dimensions').textContent = '';
       calculate();
     }
-    el('copy').disabled = el('save').disabled = !next;
+    el('excel').disabled = el('copy').disabled = el('save').disabled = !next;
     if (!next) return null;
     if (!manualPrice && (!item || item.retail !== next.retail)) el('price').value = next.retail ?? '';
     const updated = wf.specs(next.sku);
@@ -136,6 +137,10 @@ function mountCalculator(root) {
       mode();
     }
     if (JSON.stringify(item) !== JSON.stringify(next)) {
+      if (next.sold != null && (item?.sold !== next.sold || item?.url !== next.url)) {
+        chrome.storage.local.set({['official:'+next.sku]:{sold:next.sold,plus:next.plus,time:Date.now()}})
+          .then(()=>chrome.runtime.sendMessage({found:next.sku})).catch(()=>{});
+      }
       item = next;
       const id = key;
       chrome.storage.local.get(id).then(data=>{

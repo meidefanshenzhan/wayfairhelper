@@ -1,19 +1,25 @@
 # Wayfair运营助手
 
-by 梅子壳 · Chrome 扩展 · v0.5.3
+by 梅子壳 · Chrome 扩展 · v0.6.0
 
 在 Wayfair 美国站浏览商品时，查看平台销量标记、估算供货价与利润、换算尺寸。搜索页支持筛选竞品、收藏和批量复制到 Excel 或 WPS。
 
-## [⬇ 点击下载最新版插件 ZIP](https://github.com/meidefanshenzhan/wayfairhelper/releases/latest/download/WayfairHelper.zip)
+## [⬇ 点击下载最新版插件 ZIP](https://github.com/meidefanshenzhan/wayfairhelper/archive/refs/heads/main.zip)
 
 [查看 Releases](https://github.com/meidefanshenzhan/wayfairhelper/releases/latest) · [更新已有插件](#更新和排查) · [买家账号与评论读取](#买家账号与评论读取) · [更新日志](CHANGELOG.md)
 
 ## 安装
 
-1. 点击上方下载链接，解压 WayfairHelper.zip，将 WayfairHelper 文件夹放在长期保留的位置。
+1. 点击上方下载链接，解压 ZIP，将包含 manifest.json 的文件夹放在长期保留的位置。
 2. 在 Chrome 地址栏输入 `chrome://extensions`，打开右上角的 **开发者模式**。
 3. 点击 **加载已解压的扩展程序**，选择直接包含 `manifest.json` 的那一层文件夹。
 4. 刷新已打开的 Wayfair 商品页。左下角出现「运营助手」即安装成功。查看完整评论可能需要登录 Wayfair 买家账号。
+
+## 补查与导出
+
+- 搜索页展开后点击「补查销量（10 款）」，按列表顺序逐个在后台打开缺少平台标记的商品，每款最多等待 15 秒，可随时停止。结果按 SKU 缓存 24 小时，可能跨变体共用。没有标记不代表零销量。补查会产生实际浏览记录，遇到验证或限制请停止。
+- 搜索页和工作台可复制筛选结果，新增销量来源和主图链接。点击「带图 Excel」会打开导出页，从 assets.wfcdn.com 加载缩略图并生成 .xlsx。图片加载失败时保留已有链接。
+- 商品页「复制详情」和「带图 Excel」包含页面已加载的当前选项、变体选项、About This Product、逐条 Features 和 Specifications。不会逐一切换组合查询价格或库存。
 
 ## 买家账号与评论读取
 
@@ -54,7 +60,7 @@ by 梅子壳 · Chrome 扩展 · v0.5.3
 
 ## 更新和排查
 
-1. [下载最新版](https://github.com/meidefanshenzhan/wayfairhelper/releases/latest/download/WayfairHelper.zip) 并解压。
+1. [下载最新版](https://github.com/meidefanshenzhan/wayfairhelper/archive/refs/heads/main.zip) 并解压。
 2. 将新版文件夹内的全部文件复制到原安装目录，选择替换同名文件。确认 manifest.json 仍在原位置，避免多套一层文件夹。
 3. 打开 chrome://extensions，点击「Wayfair运营助手」卡片右下角的 **↻ 重新加载**。页面顶部的「更新」按钮无法下载 GitHub 新版。
 4. 确认版本号并刷新 Wayfair 网页。建议保留原安装目录，卸载可能清除收藏和本地设置。

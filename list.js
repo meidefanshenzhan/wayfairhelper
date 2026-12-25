@@ -30,10 +30,10 @@
           <select aria-label="筛选" id="filter"><option value="">全部商品</option><option value="reviews">高销量低评论</option><option value="rating">高销量低评分</option></select>
           <label hidden>销量 ≥ <input id="min" type="number" min="0" value="10"></label>
           <label hidden><span id="label"></span> ≤ <input id="max" type="number" step="any" min="0" value="100"></label>
-          <button id="copy">复制表格</button><button id="open">工作台 ↗</button>
+          <button id="lookup" title="逐个打开后台商品页，每次最多 10 款，最长每款 15 秒">补查销量（10 款）</button><button id="excel">带图 Excel</button><button id="copy">复制表格</button><button id="open">工作台 ↗</button>
         </nav>
-        <div><table><thead><tr><th>商品</th><th>售价 $</th><th>5 天销量</th><th>5 天销售额 $</th><th>评分</th><th>评论</th><th>收藏</th></tr></thead><tbody></tbody></table></div>
-        <small></small>
+        <small id="state"></small><div><table><thead><tr><th>商品</th><th>售价 $</th><th>5 天销量</th><th>5 天销售额 $</th><th>评分</th><th>评论</th><th>收藏</th></tr></thead><tbody></tbody></table></div>
+        <small id="hint"></small>
       </main>
     </section>`;
   document.body.append(host);
@@ -44,6 +44,11 @@
     const field = get('#filter').value;
     const sort = get('#sort').value;
     const products = rows.map(row => {
+      const hit = estimates['official:'+row.sku];
+      if (hit && Date.now()-hit.time < 86400000 && (desk || row.sold == null)) {
+        return {...row,sold:hit.sold,plus:hit.plus,source:'详情页标记 '+new Date(hit.time).toLocaleString(),
+          revenue:row.retail == null ? null : +(row.retail*hit.sold).toFixed(2)};
+      }
       const sample = estimates['estimate:'+row.url];
       if (row.sold != null || !sample || Date.now()-sample.time >= 86400000) return row;
       return {...row, sold:sample.sold, estimate:sample.rate,
@@ -52,7 +57,7 @@
     visible = products.filter(row=>!field || (row.sold != null && row.sold >= get('#min').valueAsNumber &&
       row[field] != null && row[field] <= get('#max').valueAsNumber));
     if (sort) visible.sort((a,b)=>(b[sort] ?? -1)-(a[sort] ?? -1));
-    get('b').textContent = (desk ? '竞品工作台' : '当前页') + ' · ' + rows.length + ' 款 · ' + rows.filter(r=>r.sold != null).length + ' 款有销量标记';
+    get('b').textContent = (desk ? '竞品工作台' : '当前页') + ' · ' + rows.length + ' 款 · ' + products.filter(r=>r.sold != null && !r.estimate).length + ' 款有销量标记';
     if (get('main').hidden) return;
     const body = get('tbody');
     body.replaceChildren();
@@ -64,7 +69,17 @@
       link.rel = 'noopener';
       link.textContent = row.sku+' '+row.name;
       link.title = row.name;
-      tr.insertCell().append(link);
+      const cell = tr.insertCell();
+      if (row.image) {
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.width = img.height = 42;
+        img.style.cssText = 'vertical-align:middle;object-fit:contain;margin-right:6px';
+        img.src = row.image;
+        link.prepend(img);
+      }
+      cell.append(link);
+      if (row.source) cell.append(document.createElement('br'),row.source);
       for (const key of ['retail','sold','revenue','rating','reviews']) {
         const suffix = ['sold','revenue'].includes(key) ? row.plus : '';
         tr.insertCell().textContent = row[key] == null ? '—' : (row.estimate && ['sold','revenue'].includes(key) ? '≈' : '')+String(row[key])+suffix;
@@ -76,8 +91,8 @@
       button.onclick = ()=>saved[id] ? chrome.storage.local.remove(id) : chrome.storage.local.set({[id]:rows.find(item=>item.url===row.url)});
       tr.insertCell().append(button);
     }
-    get('small').textContent = '显示 '+visible.length+' 款 · '+(desk?'收藏数据来自上次记录。':'仅统计已加载商品。')+'≈ 为 24 小时内详情页评论估值，— 为缺少数据。销售额按当前售价折算。';
-    get('#copy').disabled = !visible.length;
+    get('#hint').textContent = '显示 '+visible.length+' 款 · '+(desk?'收藏数据来自上次记录。':'仅统计已加载商品。')+'≈ 为 24 小时内详情页评论估值，— 为缺少数据。销售额按当前售价折算。';
+    get('#excel').disabled = get('#copy').disabled = !visible.length;
   }
   function scan() {
     const products = new Map();
@@ -112,10 +127,47 @@
     draw();
   };
   for (const selector of ['#min','#max','#sort']) get(selector).oninput = draw;
+  get('#excel').onclick = ()=>wf.excel(visible);
+  let token;
+  const attempted = new Set();
+  const lookup = get('#lookup');
+  lookup.hidden = desk;
+  lookup.onclick = async () => {
+    if (token) {
+      chrome.runtime.sendMessage({cancel:token}).catch(()=>{});
+      token = null;
+      return;
+    }
+    const page = location.href;
+    const candidates = rows.filter(row=>row.sold == null && !(Date.now()-estimates['official:'+row.sku]?.time < 86400000));
+    const queue = [...new Map(candidates.filter(r=>!attempted.has(r.sku)).map(r=>[r.sku,r])).values()].slice(0,10);
+    const status = get('#state');
+    if (!queue.length) {
+      status.textContent = '本轮已查完，缺少标记的商品可手动打开核实。';
+      attempted.clear();
+      return;
+    }
+    const run = crypto.randomUUID();
+    token = run;
+    lookup.textContent = '停止补查';
+    let hits = 0;
+    for (const row of queue) {
+      if (token !== run || location.href !== page) break;
+      status.textContent = '正在后台加载 '+row.sku+' · 已找到 '+hits+' 款';
+      const result = await chrome.runtime.sendMessage({lookup:row.url,sku:row.sku,token:run}).catch(()=> 'stop');
+      if (result === 'stop') break;
+      attempted.add(row.sku);
+      if (result === 'found') hits++;
+    }
+    if (token && token !== run) return;
+    token = null;
+    lookup.textContent = '补查销量（10 款）';
+    status.textContent = '本次补到 '+hits+' 款平台标记，缺失值不代表零销量。';
+  };
   get('#copy').onclick = ()=>wf.copy(get('#copy'),visible);
   get('#open').onclick = ()=>chrome.runtime.sendMessage('desk');
   chrome.storage.onChanged.addListener(changes=>{
-    if (Object.keys(changes).some(key=>key.startsWith('saved:') || key.startsWith('estimate:'))) load();
+    if (Object.keys(changes).some(key=>key.startsWith('saved:') || key.startsWith('estimate:') || key.startsWith('official:'))) load();
   });
   if (desk) {
     get('#toggle').hidden = get('#open').hidden = true;

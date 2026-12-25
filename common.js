@@ -43,7 +43,7 @@ const wf = (() => {
     const sold = number(badge?.[1]);
     const retail = number(dollars?.[1] || price?.getAttribute('content'));
     return {
-      sku, url:link.href, name, retail, sold, plus:badge?.[2] || '',
+      sku, image:imageUrl(element,detail), url:link.href, name, retail, sold, plus:badge?.[2] || '',
       rating:number(rating?.[1]),
       reviews:number(reviews.match(/([\d,]+)\s*(?:reviews?|total votes)/i)?.[1] || reviews.match(/\(([\d,]+)\)/)?.[1]),
       revenue:sold != null && retail != null ? Math.round(sold * retail * 100) / 100 : null
@@ -108,18 +108,61 @@ const wf = (() => {
     };
   }
 
-  async function copy(button, rows) {
-    const fields = ['sku','name','retail','rating','reviews','sold','revenue','url'];
-    const cells = ['SKU','商品','售价 USD','评分','评论数','5天标记销量','5天销售额估算 USD','链接'];
-    cells.push('销量来源');
-    const lines = [cells.join('\t')];
-    for (const item of rows) {
-      lines.push(fields.map(key => {
-        let value = String(item[key] ?? '').replace(/[\t\r\n]/g,' ');
-        if (value && ['sold','revenue'].includes(key)) value += item.plus;
-        return /^[=+@-]/.test(value) ? "'" + value : value;
-      }).concat(item.estimate ? '评论估算 '+item.estimate+'%' : item.sold == null ? '暂无' : '页面标记').join('\t'));
+  function imageUrl(element,detail) {
+    const image = detail
+      ? element.querySelector('[data-clio-id^="MediaTrayImage::"] img,[data-name="MediaTray"] img')
+      : element.querySelector('img[src*="wfcdn.com"],img[data-src]');
+    const url = image?.currentSrc || image?.getAttribute('src') || image?.dataset.src ||
+      (detail && element.querySelector('meta[property="og:image"]')?.content);
+    return url && /^https?:\/\//i.test(url) ? url : '';
+  }
+
+  function listing() {
+    const text = el => compact(el?.textContent);
+    function context(el) {
+      try { return JSON.parse(el.dataset.clioContext || '{}'); } catch { return {}; }
     }
+    const variants = [];
+    const selected = [];
+    for (const group of document.querySelectorAll('[data-clio-id^="MarketplaceListingChoiceCategory::"],[data-test-id="pdp-ch-categoryComponent"]')) {
+      const label = context(group).optionCategory || text(group).split(':')[0];
+      const names = new Set();
+      for (const choice of group.querySelectorAll('[data-clio-id^="MarketplaceListingChoice::"],option,[data-optionid-id]')) {
+        const name = context(choice).optionName || choice.querySelector('img')?.alt || text(choice);
+        if (name) names.add(name.replace(/\s+selected$/i,''));
+      }
+      if (names.size) variants.push(label+'：'+[...names].join(' / '));
+      const current = group.querySelector('[aria-checked="true"],[aria-pressed="true"],option:checked');
+      selected.push(current ? label+'：'+(current.querySelector('img')?.alt || text(current)) : text(group).slice(0,150));
+    }
+    const about = text(document.querySelector('[data-name="RomanceCopy"],[data-clio-id^="RomanceCopy::"]')).replace(/^About This Product\s*/i,'');
+    const features = [...document.querySelectorAll('[data-name="FeatureBullets"] li,[data-clio-id^="FeatureBullets::"] li')].map(text).filter(Boolean);
+    const specs = [];
+    for (const term of document.querySelectorAll('[data-name="DescriptionSection"] dt,dl[data-hb-id="DescriptionList"] dt')) {
+      if (term.nextElementSibling?.matches('dd')) specs.push(text(term)+'：'+text(term.nextElementSibling));
+    }
+    return {selected:selected.join('\n'),variants:variants.join('\n'),about,features:[...new Set(features)],specs:[...new Set(specs)].join('\n')};
+  }
+
+  function table(rows,detail) {
+    const headers = ['SKU','商品','售价 USD','评分','评论数','5天销量','5天销售额估算 USD','链接','销量来源','主图链接'];
+    const extra = detail ? listing() : null;
+    if (extra) headers.push('当前选项','变体选项','About This Product',...extra.features.map((_,i)=>'Feature '+(i+1)),'Specifications');
+    const data = rows.map(item=>{
+      const source = item.estimate ? '评论估算 '+item.estimate+'%' : item.sold == null ? '暂无' : item.source || '页面标记';
+      const marked = n => n == null ? '' : item.plus ? n+'+' : n;
+      const values = [item.sku,item.name,item.retail,item.rating,item.reviews,marked(item.sold),marked(item.revenue),item.url,source,item.image || ''];
+      if (extra) values.push(extra.selected,extra.variants,extra.about,...extra.features,extra.specs);
+      return values;
+    });
+    return [headers,...data];
+  }
+
+  async function copy(button, rows, detail=false) {
+    const lines = table(rows,detail).map(row=>row.map(cell=>{
+      const value = String(cell ?? '').replace(/\r?\n/g,' | ').replace(/\t/g,' ');
+      return /^[=+@-]/.test(value) ? "'" + value : value;
+    }).join('\t'));
     const label = button.textContent;
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -127,5 +170,9 @@ const wf = (() => {
     } catch { button.textContent = '请允许剪贴板写入'; }
     setTimeout(()=>button.textContent=label,1800);
   }
-  return { cardSelector, read, specs, copy };
+  async function excel(rows,detail=false) {
+    const ok = await chrome.runtime.sendMessage({exportRows:table(rows,detail)}).catch(()=>false);
+    if (!ok) alert('无法创建导出页，请重新加载扩展后再试。');
+  }
+  return {cardSelector,read,specs,copy,excel,table};
 })();
