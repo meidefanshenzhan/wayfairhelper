@@ -17,7 +17,12 @@ function mountCalculator(root) {
       <label>零售价<input id="price" type="number" min="0" step="any"></label>
       <label>售价倍数<input id="multiple" type="number" min="0.01" step="any" value="1.5"></label>
       <output id="supply"></output>
-      <label>采购成本<input id="cost" type="number" min="0" step="any" placeholder="每件 USD"></label>
+      <div class="tools" id="sites"><button id="choose">选图</button><button data-site="alibaba" title="复制图片并尝试上传至 1688 搜图">1688 找货</button><button data-site="taobao" title="复制图片并打开淘宝">淘宝</button><button data-site="pdd" title="复制图片并打开拼多多">拼多多</button></div>
+      <div id="photos" hidden></div><small id="findStatus"></small>
+      <a id="quote" hidden target="_blank" rel="noopener" style="color:#762399"></a>
+      <label>采购成本<select id="currency"><option>USD</option><option>CNY</option></select><input style="width:94px"  id="cost" type="number" min="0" step="any" placeholder="每件 USD"></label>
+      <div id="exchange" hidden><label>1 USD ≈ ¥<input type="number" id="fx" min="0.001" step="any" value="6.6"></label><small id="usd"></small></div>
+      <details><summary>关联 1688 货源</summary><input id="offer" placeholder="粘贴 1688 商品链接"><button id="bind">保存</button><button id="unbind">解除</button><small>保存上方人民币单价和链接</small></details>
       <label>头程计费<select id="mode"><option value="kg">按重量 · kg</option><option value="volume">按体积 · m³</option></select></label>
       <label><span id="quantity"></span><input id="amount" type="number" min="0" step="any"></label>
       <small id="origin"></small>
@@ -33,7 +38,7 @@ function mountCalculator(root) {
     </details>`;
   root.querySelector('main').append(tools);
   const el = id => tools.querySelector('#'+id);
-  const settings = {multiple:1.5,mode:'kg',convert:'in → cm'};
+  const settings = {fx:6.6,multiple:1.5,mode:'kg',convert:'in → cm'};
   let item, spec, key, currentPage;
   let manualAmount = false;
   let manualPrice = false;
@@ -46,7 +51,12 @@ function mountCalculator(root) {
     el('supply').textContent = valid ? '供货价 ' + money(supply) : '请填写售价和倍数';
     const amount = el('amount').valueAsNumber;
     const rate = el('freight').valueAsNumber;
-    const cost = el('cost').valueAsNumber;
+    const yuan=el('currency').value==='CNY';
+    el('exchange').hidden=!yuan;
+    el('cost').placeholder=yuan?'每件 CNY':'每件 USD';
+    const fx=yuan?el('fx').valueAsNumber:1;
+    const cost=fx>0?el('cost').valueAsNumber/fx:NaN;
+    el('usd').textContent=!(fx>0)?'请填写汇率':(cost>=0?'折合 '+money(cost)+' · ':'')+'手动汇率，非实时';
     const other = el('other').valueAsNumber;
     const shipping = amount * rate;
     let result = amount > 0 && rate >= 0 ? '头程 ' + money(shipping) : '请补充头程数据';
@@ -84,7 +94,7 @@ function mountCalculator(root) {
     if (id === 'convert' || id === 'value') convert();
     if (id === 'mode') mode();
     if (id === 'amount' || id === 'mode') el('origin').textContent = id === 'amount' ? '手动输入' : el('origin').textContent;
-    if (['multiple','mode','convert','freight'].includes(id)) {
+    if (['fx','multiple','mode','convert','freight'].includes(id)) {
       const field = id === 'freight' ? el('mode').value : id;
       if (target.tagName === 'SELECT') settings[field] = target.value;
       else if (target.validity.valid && target.value) settings[field] = target.valueAsNumber;
@@ -95,7 +105,7 @@ function mountCalculator(root) {
   };
   chrome.storage.local.get('calculator').then(({calculator})=>{
     Object.assign(settings,calculator);
-    for (const id of ['multiple','mode','convert']) el(id).value = settings[id];
+    for (const id of ['fx','multiple','mode','convert']) el(id).value = settings[id];
     mode();
   });
   el('desk').onclick = ()=>chrome.runtime.sendMessage('desk');
@@ -108,6 +118,7 @@ function mountCalculator(root) {
     else await chrome.storage.local.set({[key]:item});
     el('save').textContent = saved ? '☆ 收藏' : '★ 已收藏';
   };
+  const syncSource=sourcing(el,calculate,()=>item);
   let cacheKey, cachedSale;
   function refreshCache(value) {
     cachedSale=value;
@@ -159,6 +170,7 @@ function mountCalculator(root) {
           .then(()=>chrome.runtime.sendMessage({found:next.sku})).catch(()=>{});
       }
       item = next;
+      syncSource(item);
       const id = key;
       chrome.storage.local.get(id).then(data=>{
         if (id !== key || !data[id]) return;

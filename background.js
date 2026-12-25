@@ -1,3 +1,4 @@
+importScripts('supply-worker.js');
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message === 'desk') chrome.runtime.openOptionsPage();
   if (message?.exportRows) {

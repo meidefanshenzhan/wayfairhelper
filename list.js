@@ -80,6 +80,13 @@
         link.prepend(img);
       }
       cell.append(link);
+      const quote=desk && estimates['quote:'+row.url];
+      if(quote){
+        const offer=document.createElement('a');
+        offer.target='_blank';offer.rel='noopener';offer.href=quote.link;
+        offer.textContent='1688 · ¥'+quote.price+' ↗';
+        cell.append(offer);
+      }
       if (row.source) cell.append(document.createElement('br'),row.source);
       for (const key of ['retail','sold','revenue','rating','reviews']) {
         const suffix = ['sold','revenue'].includes(key) ? row.plus : '';
@@ -185,7 +192,7 @@
   get('#copy').onclick = ()=>{ draw(); if(visible.length) wf.copy(get('#copy'),visible); };
   get('#open').onclick = ()=>chrome.runtime.sendMessage('desk');
   chrome.storage.onChanged.addListener(changes=>{
-    if (Object.keys(changes).some(key=>key.startsWith('saved:') || key.startsWith('estimate:') || key.startsWith('official:'))) load();
+    if (Object.keys(changes).some(key=>key.startsWith('quote:') || key.startsWith('saved:') || key.startsWith('estimate:') || key.startsWith('official:'))) load();
   });
   if (desk) {
     get('#toggle').hidden = get('#open').hidden = true;
