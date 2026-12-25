@@ -31,7 +31,7 @@
           <select aria-label="筛选" id="filter"><option value="">全部商品</option><option value="reviews">高销量低评论</option><option value="rating">高销量低评分</option></select>
           <label hidden>销量 ≥ <input id="min" type="number" min="0" value="10"></label>
           <label hidden><span id="label"></span> ≤ <input id="max" type="number" step="any" min="0" value="100"></label>
-          <button id="lookup" title="逐个在后台打开缺少销量的商品，查找平台近 5 天售出件数。每批结束后可继续，也可随时停止。">补查销量</button><button id="excel">带图 Excel</button><button id="copy">复制表格</button><button id="open">工作台 ↗</button>
+          <button id="lookup" title="搜索结果页没显示 Better Hurry？商品详情页可能仍有销量标记。&#10;点击后，插件会在后台逐个查看详情页，把查到的近 5 天销量填回列表。">补查销量</button><button id="excel">带图 Excel</button><button id="copy">复制表格</button><button id="open">工作台 ↗</button>
         </nav>
         <small id="state"></small><div><table><thead><tr><th>商品</th><th>售价 $</th><th>5 天销量</th><th>5 天销售额 $</th><th>评分</th><th>评论</th><th>收藏</th></tr></thead><tbody></tbody></table></div>
         <small id="hint"></small>
