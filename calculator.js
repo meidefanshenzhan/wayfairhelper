@@ -108,8 +108,16 @@ function mountCalculator(root) {
     else await chrome.storage.local.set({[key]:item});
     el('save').textContent = saved ? '☆ 收藏' : '★ 已收藏';
   };
+  let cacheKey, cachedSale;
+  function refreshCache(value) {
+    cachedSale=value;
+    window.dispatchEvent(new Event('wayfair-sales-ready'));
+  }
+  chrome.storage.onChanged.addListener((changes,area)=>{
+    if (area==='local' && changes[cacheKey]) refreshCache(changes[cacheKey].newValue);
+  });
   function update() {
-    const next = wf.read(document,location.href,true);
+    let next = wf.read(document,location.href,true);
     if (currentPage !== location.href) {
       currentPage = location.href;
       item = spec = null;
@@ -122,6 +130,15 @@ function mountCalculator(root) {
     }
     el('excel').disabled = el('copy').disabled = el('save').disabled = !next;
     if (!next) return null;
+    const saleKey='official:'+next.sku;
+    if (saleKey!==cacheKey) {
+      cacheKey=saleKey;
+      cachedSale=null;
+      chrome.storage.local.get(saleKey).then(data=>{
+        if (cacheKey===saleKey && data[saleKey] && !cachedSale) refreshCache(data[saleKey]);
+      });
+    }
+    if (next.sold==null) next=wf.cached(next,cachedSale);
     if (!manualPrice && (!item || item.retail !== next.retail)) el('price').value = next.retail ?? '';
     const updated = wf.specs(next.sku);
     if (!item || JSON.stringify(updated) !== JSON.stringify(spec)) {
@@ -137,7 +154,7 @@ function mountCalculator(root) {
       mode();
     }
     if (JSON.stringify(item) !== JSON.stringify(next)) {
-      if (next.sold != null && (item?.sold !== next.sold || item?.url !== next.url)) {
+      if (!next.cachedAt && next.sold != null && (item?.cachedAt || item?.plus !== next.plus || item?.sold !== next.sold || item?.url !== next.url)) {
         chrome.storage.local.set({['official:'+next.sku]:{sold:next.sold,plus:next.plus,time:Date.now()}})
           .then(()=>chrome.runtime.sendMessage({found:next.sku})).catch(()=>{});
       }

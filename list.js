@@ -26,11 +26,12 @@
       <header><b></b><button id="toggle">展开</button></header>
       <main hidden>
         <nav>
+          <select id="source" aria-label="销量来源"><option value="official">仅平台销量</option><option value="est">仅评论估算</option><option value="all">全部商品（缺失留空）</option></select>
           <select aria-label="排序" id="sort"><option value="sold">5 天销量 ↓</option><option value="revenue">5 天销售额 ↓</option><option value="">原顺序</option></select>
           <select aria-label="筛选" id="filter"><option value="">全部商品</option><option value="reviews">高销量低评论</option><option value="rating">高销量低评分</option></select>
           <label hidden>销量 ≥ <input id="min" type="number" min="0" value="10"></label>
           <label hidden><span id="label"></span> ≤ <input id="max" type="number" step="any" min="0" value="100"></label>
-          <button id="lookup" title="逐个打开后台商品页，每次最多 10 款，最长每款 15 秒">补查销量（10 款）</button><button id="excel">带图 Excel</button><button id="copy">复制表格</button><button id="open">工作台 ↗</button>
+          <button id="lookup" title="逐个在后台打开缺少销量的商品，查找平台近 5 天售出件数。每批结束后可继续，也可随时停止。">补查销量</button><button id="excel">带图 Excel</button><button id="copy">复制表格</button><button id="open">工作台 ↗</button>
         </nav>
         <small id="state"></small><div><table><thead><tr><th>商品</th><th>售价 $</th><th>5 天销量</th><th>5 天销售额 $</th><th>评分</th><th>评论</th><th>收藏</th></tr></thead><tbody></tbody></table></div>
         <small id="hint"></small>
@@ -43,18 +44,18 @@
   function draw() {
     const field = get('#filter').value;
     const sort = get('#sort').value;
-    const products = rows.map(row => {
-      const hit = estimates['official:'+row.sku];
-      if (hit && Date.now()-hit.time < 86400000 && (desk || row.sold == null)) {
-        return {...row,sold:hit.sold,plus:hit.plus,source:'详情页标记 '+new Date(hit.time).toLocaleString(),
-          revenue:row.retail == null ? null : +(row.retail*hit.sold).toFixed(2)};
-      }
-      const sample = estimates['estimate:'+row.url];
-      if (row.sold != null || !sample || Date.now()-sample.time >= 86400000) return row;
-      return {...row, sold:sample.sold, estimate:sample.rate,
-        revenue:row.retail == null ? null : +(sample.sold * row.retail).toFixed(2)};
+    const source=get('#source').value;
+    const products=rows.map(row=>{
+      if (!desk && row.sold!=null) return row;
+      return wf.cached({...row,sold:null,plus:'',revenue:null,source:'',cachedAt:null},estimates['official:'+row.sku]);
     });
-    visible = products.filter(row=>!field || (row.sold != null && row.sold >= get('#min').valueAsNumber &&
+    const selected=source==='est' ? rows.flatMap(row=>{
+      const sample=estimates['estimate:'+row.url];
+      if (!sample || Date.now()-sample.time>=86400000) return [];
+      return [{...row,sold:sample.sold,plus:'',source:'评论估算 '+sample.rate+'%',estimate:sample.rate,
+        revenue:row.retail==null ? null : +(sample.sold*row.retail).toFixed(2)}];
+    }) : products.filter(row=>source==='all'||row.sold!=null);
+    visible = selected.filter(row=>!field || (row.sold != null && row.sold >= get('#min').valueAsNumber &&
       row[field] != null && row[field] <= get('#max').valueAsNumber));
     if (sort) visible.sort((a,b)=>(b[sort] ?? -1)-(a[sort] ?? -1));
     get('b').textContent = (desk ? '竞品工作台' : '当前页') + ' · ' + rows.length + ' 款 · ' + products.filter(r=>r.sold != null && !r.estimate).length + ' 款有销量标记';
@@ -91,10 +92,17 @@
       button.onclick = ()=>saved[id] ? chrome.storage.local.remove(id) : chrome.storage.local.set({[id]:rows.find(item=>item.url===row.url)});
       tr.insertCell().append(button);
     }
-    get('#hint').textContent = '显示 '+visible.length+' 款 · '+(desk?'收藏数据来自上次记录。':'仅统计已加载商品。')+'≈ 为 24 小时内详情页评论估值，— 为缺少数据。销售额按当前售价折算。';
+    get('#hint').textContent = !visible.length ? (source==='est' ? '暂无近 24 小时的评论估算。' : field ? '没有符合条件的商品。' : '暂无平台销量，可补查或切换至全部商品。') : '显示 '+visible.length+' 款 · '+(desk?'收藏数据来自上次记录。':'仅统计已加载商品。')+'≈ 为 24 小时内详情页评论估值，— 为缺少数据。销售额按当前售价折算。';
     get('#excel').disabled = get('#copy').disabled = !visible.length;
   }
+  let lastPage=location.href;
   function scan() {
+    if (lastPage!==location.href) {
+      lastPage=location.href;
+      attempted.clear();
+      get('#state').textContent='';
+      if (!token) lookup.textContent='补查销量';
+    }
     const products = new Map();
     for (const card of document.querySelectorAll(wf.cardSelector)) {
       const link = card.matches('a[href*="/pdp/"]') ? card : card.querySelector('a[href*="/pdp/"]');
@@ -105,6 +113,12 @@
     host.hidden = !products.size;
     const next = [...products.values()];
     if (JSON.stringify(rows) === JSON.stringify(next)) return;
+    const changes={};
+    for(const row of next) {
+      if(row.sold!=null && !rows.some(old=>old.url===row.url && old.sold===row.sold && old.plus===row.plus))
+        changes['official:'+row.sku]={sold:row.sold,plus:row.plus,time:Date.now()};
+    }
+    if(Object.keys(changes).length) chrome.storage.local.set(changes);
     rows = next;
     draw();
   }
@@ -127,7 +141,8 @@
     draw();
   };
   for (const selector of ['#min','#max','#sort']) get(selector).oninput = draw;
-  get('#excel').onclick = ()=>wf.excel(visible);
+  get('#source').onchange=draw;
+  get('#excel').onclick = ()=>{ draw(); if(visible.length) wf.excel(visible); };
   let token;
   const attempted = new Set();
   const lookup = get('#lookup');
@@ -145,6 +160,7 @@
     if (!queue.length) {
       status.textContent = '本轮已查完，缺少标记的商品可手动打开核实。';
       attempted.clear();
+      lookup.textContent='补查销量';
       return;
     }
     const run = crypto.randomUUID();
@@ -161,10 +177,12 @@
     }
     if (token && token !== run) return;
     token = null;
-    lookup.textContent = '补查销量（10 款）';
-    status.textContent = '本次补到 '+hits+' 款平台标记，缺失值不代表零销量。';
+    const more=page===location.href && candidates.some(row=>!attempted.has(row.sku));
+    lookup.textContent = more ? '继续补查' : '补查销量';
+    if(!more) attempted.clear();
+    status.textContent = page!==location.href ? '' : '本次补到 '+hits+' 款平台标记。'+(more?'还有商品待查。':'未显示销量不代表零销量。');
   };
-  get('#copy').onclick = ()=>wf.copy(get('#copy'),visible);
+  get('#copy').onclick = ()=>{ draw(); if(visible.length) wf.copy(get('#copy'),visible); };
   get('#open').onclick = ()=>chrome.runtime.sendMessage('desk');
   chrome.storage.onChanged.addListener(changes=>{
     if (Object.keys(changes).some(key=>key.startsWith('saved:') || key.startsWith('estimate:') || key.startsWith('official:'))) load();
@@ -179,5 +197,6 @@
       if (!timer) timer = setTimeout(()=>{timer=null;scan();},700);
     }).observe(document.body,{childList:true,subtree:true,characterData:true});
   }
+  setInterval(()=>{if (!get('#main').hidden) draw();},60000);
   load();
 })();

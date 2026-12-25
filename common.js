@@ -109,12 +109,25 @@ const wf = (() => {
   }
 
   function imageUrl(element,detail) {
-    const image = detail
-      ? element.querySelector('[data-clio-id^="MediaTrayImage::"] img,[data-name="MediaTray"] img')
-      : element.querySelector('img[src*="wfcdn.com"],img[data-src]');
-    const url = image?.currentSrc || image?.getAttribute('src') || image?.dataset.src ||
-      (detail && element.querySelector('meta[property="og:image"]')?.content);
-    return url && /^https?:\/\//i.test(url) ? url : '';
+    const selector = detail ? '[data-clio-id^="MediaTrayImage::"] img,[data-name="MediaTray"] img' : 'img';
+    let best = '', score = -1;
+    for (const img of element.querySelectorAll(selector)) {
+      const url = [img.currentSrc,img.dataset.src,img.src].find(x=>/^https:\/\/assets\.wfcdn\.com\//i.test(x));
+      if (!url || /wayfair[+%\s_-]*(?:20)?verified|badge|logo|swatch|icon\b/i.test(img.alt+' '+url.split('/').pop())) continue;
+      const size = Math.max(img.width,img.naturalWidth,Number(url.match(/resize-[hw](\d+)/)?.[1]||0));
+      if (size && size < 100) continue;
+      const rank = Math.min(size,600)+(img.alt ? 50 : 0);
+      if (rank > score) { best=url; score=rank; }
+      if (detail) break;
+    }
+    return best || (detail && element.querySelector('meta[property="og:image"]')?.content) || '';
+  }
+
+  function cached(row,hit) {
+    if (!hit || hit.sold == null || Date.now()-hit.time >= 86400000 || !hit.time) return row;
+    return {...row,sold:hit.sold,plus:hit.plus || '',cachedAt:hit.time,
+      source:'平台缓存 · '+new Date(hit.time).toLocaleString(),
+      revenue:row.retail == null ? null : +(row.retail*hit.sold).toFixed(2)};
   }
 
   function listing() {
@@ -174,5 +187,5 @@ const wf = (() => {
     const ok = await chrome.runtime.sendMessage({exportRows:table(rows,detail)}).catch(()=>false);
     if (!ok) alert('无法创建导出页，请重新加载扩展后再试。');
   }
-  return {cardSelector,read,specs,copy,excel,table};
+  return {cached,cardSelector,read,specs,copy,excel,table};
 })();

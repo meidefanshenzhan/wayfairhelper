@@ -116,7 +116,7 @@
     get('#five').textContent = marked ? product.sold + suffix : daily ? Math.round(daily * 5) : '—';
     get('#long').textContent = valid && usable ? (factor * total.valueAsNumber / days).toFixed(1) : '—';
     get('#summary').textContent = marked
-      ? (estimated && age < 7 && span <= 30 ? '评论推算 · 5 天约 ' + Math.round(estimated * 5) + ' 件' : 'Wayfair 销量标记')
+      ? product.source || (estimated && age < 7 && span <= 30 ? '评论推算 · 5 天约 ' + Math.round(estimated * 5) + ' 件' : 'Wayfair 销量标记')
       : '评论估算 · ' + count + ' 条 · ' + (rate.value || '—') + '%';
     get('#sample').textContent = count ? iso(oldest) + ' 至 ' + iso(newest) +
       (estimated ? ' · 平均间隔 ' + interval.toFixed(2) + ' 天' : '') : '';
@@ -212,5 +212,8 @@
       if (!timer) timer = setTimeout(refresh, 450);
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   });
-  window.setInterval(() => { if (page !== location.href) reset(); }, 500);
+  window.setInterval(() => {
+    if (page !== location.href) reset();
+    else if (product?.cachedAt && Date.now()-product.cachedAt >= day) { product=updateProduct(); render(); }
+  }, 500);
 })();

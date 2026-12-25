@@ -32,6 +32,18 @@ async function download() {
   });
   const imageIndex = headers.indexOf('主图链接');
   let missing = 0;
+  const images = new Map();
+  const urls = [...new Set(rows.map(row=>row[imageIndex]).filter(Boolean))];
+  let completed=0;
+  async function worker() {
+    while (urls.length) {
+      const url=urls.shift();
+      images.set(url,await thumbnail(url).catch(()=>null));
+      progress.textContent='正在加载主图 '+(++completed)+' / '+count;
+    }
+  }
+  const count=urls.length;
+  await Promise.all(Array.from({length:Math.min(count,5)},worker));
   for (const [index, values] of rows.entries()) {
     progress.textContent = '正在写入第 '+(index+1)+' / '+rows.length+' 款';
     const row = sheet.addRow(['',...values]);
@@ -42,7 +54,7 @@ async function download() {
         cell.value = {text:cell.value,hyperlink:cell.value};
       }
     });
-    const base64 = await thumbnail(values[imageIndex]).catch(()=>null);
+    const base64 = images.get(values[imageIndex]);
     if (base64) {
       const image = book.addImage({base64,extension:'jpeg'});
       sheet.addImage(image,{tl:{col:0.05,row:index+1.03},ext:{width:94,height:94},editAs:'oneCell'});
