@@ -1,3 +1,4 @@
+importScripts('discovery.js','ranking.js','schedule.js');
 importScripts('supply-worker.js');
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.seed?.sku && sender.url?.startsWith('https://www.wayfair.com/')) {

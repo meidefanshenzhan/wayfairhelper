@@ -14,9 +14,15 @@ summary{cursor:pointer;color:#702092}details{margin:15px 0}#status{font-weight:6
 <header><h1>竞品发现</h1><select id="history" aria-label="切换种子商品"></select><button id="remove">删除记录</button></header>
 <div id="seed"></div>
 <nav><input id="terms" placeholder="搜索词用逗号分隔，最多 3 组" aria-label="搜索词"><button id="go">重新搜索</button><button id="stop" hidden>停止</button></nav>
-<p id="status"></p><details open><summary>关键词排名监控</summary><nav><input id="watch" aria-label="监控词" placeholder="最多 3 个关键词，逗号分隔"><button id="track">保存并查排名</button></nav><div id="ranks"></div></details>
-<details><summary>关键词位置记录与分组规则</summary><p>仅统计本次搜索中已加载、可识别的商品卡片，按页面顺序计数。广告依据 Sponsored 标记识别，仅记录首次实际展示的位置，未标广告暂记自然，无法推断被覆盖的排名。未出现不代表未收录。每款保留最近 30 条搜索记录。</p>
+<p id="status"></p><details open><summary>关键词排名监控</summary><nav><input id="watch" aria-label="监控词" placeholder="最多 3 个关键词，逗号分隔"><button id="track">保存并查排名</button></nav><div id="ranks"></div>
+<details id="trend"><summary>排名趋势与定时查询</summary>
+<nav><select id="period" aria-label="时间范围"><option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="90">近 90 天</option><option value="365">全部 · 365 天</option></select>
+<select id="single" aria-label="选择关键词"></select><button id="rankExport">导出历史 Excel</button>
+<label style="margin-left:auto">自动查询 <select id="frequency"><option value="0">关闭</option><option value="24">每 24 小时</option><option value="12">每 12 小时</option></select></label></nav>
+<small id="timerInfo"></small><div id="plot"></div>
+<small>每天取最后一次查询 · ● 自然（未标广告）　◆ 广告　× 本页未见　空白日期未查。悬停查看详情。导出含该种子全部已核实记录。</small></details></details>
+<details><summary>关键词位置记录与分组规则</summary><p>仅统计本次搜索中已加载、可识别的商品卡片，按页面顺序计数。广告依据 Sponsored 标记识别，仅记录首次实际展示的位置，未标广告暂记自然，无法推断被覆盖的排名。未出现不代表未收录。下方列出最近 30 条手动搜索，完整历史见趋势导出。</p>
 <div id="logs"></div><p>按 SKU 去重。匹配分依据标题，玩具柜另参考可识别的尺寸、盒数和结构，满分 100，缺失参数不加分。标题中品类和关键词相符的商品归为直接竞品，低至少 20% 的另标低价。分析后文字占 55%，主图占 45%，图片分仅代表视觉接近程度。其余有一定重合的归为相关候选。分组仅供初筛，需核对图片、规格及套装数量。</p></details>
 <p id="performance"></p><nav><button id="visual" title="在本机比较主图，首次需要加载商品图">分析主图</button><select id="filter" aria-label="竞品分组"></select><button id="lookupPool" title="后台逐个查找当前组缺失的平台 5 天销量，每批最多 10 款">补查销量</button><button id="download">带图 Excel</button></nav>
 <div id="matches"></div></article>
-<script src="common.js"></script><script src="discovery.js"></script><script src="vision.js"></script><script src="research.js"></script><script src="list.js"></script></body></html>
+<script src="common.js"></script><script src="discovery.js"></script><script src="vision.js"></script><script src="ranking.js"></script><script src="trends.js"></script><script src="research.js"></script><script src="list.js"></script></body></html>

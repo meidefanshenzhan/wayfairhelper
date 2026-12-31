@@ -47,6 +47,7 @@ function draw(){
     append($('logs'),'div',line);
     if(log.run===(record.watchRun||record.run))append($('ranks'),'div',line);
   }
+  trends(id,record);
   if(!visible.length)return;
   const table=append($('matches'),'table',''),head=table.insertRow();
   for(const t of ['主图','商品 / 命中词','分组','售价','价差','平台5天','评分','评论',''])append(head,'th',t);
@@ -60,29 +61,6 @@ function draw(){
     save.onclick=async()=>{await db.set({['saved:'+r.url]:r});save.textContent='已收藏'};
   }
 }
-const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function search(term){
-  const url=new URL('https://www.wayfair.com/keyword.php');url.searchParams.set('keyword',term);
-  const tab=await chrome.tabs.create({url:url.href,active:false});
-  try{
-    let prev='',stable=0,last=[];
-    for(let i=0;i<35&&!cancel;i++){
-      await wait(900);
-      const res=await chrome.tabs.sendMessage(tab.id,{research:term}).catch(()=>null);
-      if(res?.error)throw Error(res.error);
-      if(!res?.rows?.length)continue;
-      last=res.rows;
-      const key=last.map(x=>x.sku+x.ad).join();
-      stable=prev===key?stable+1:0;prev=key;
-      if(stable>=3)break;
-    }
-    if(!last.length&&!cancel)throw Error(term+' 未读到商品，请检查搜索页加载或访问验证');
-    return last;
-  }finally{
-    const now=await chrome.tabs.get(tab.id).catch(()=>null);
-    if(now&&!now.active && now.url && discovery.matches(now.url,term))await chrome.tabs.remove(tab.id).catch(()=>{});
-  }
-}
 async function run(monitor=false){
   const terms=[...new Set($(monitor?'watch':'terms').value.split(/[,，\n]/).map(x=>x.trim()).filter(Boolean))];
   if(!terms.length||terms.length>3)return $('status').textContent='请填写 1 至 3 个搜索词组';
@@ -93,17 +71,17 @@ async function run(monitor=false){
   $('stop').hidden=false;
   $('lookupPool').disabled=true;
   if(!monitor)record.version=1;
-  if(monitor){record.watch=terms;await db.set({[id]:record})}
+
   const pool=new Map(),run=Date.now(),seed=record.seed;
   $('filter').value=groups[0];
   let done=0;
   try{
+    if(monitor){record.watch=terms;await db.set({[id]:record})}
     for(const term of terms){
       $('status').textContent='正在搜索 '+(done+1)+' / '+terms.length+' · '+term;
-      const rows=await search(term);
+      const rows=await search(term,()=>cancel);
       if(cancel)break;
-      const pos=rows.findIndex(r=>r.sku===seed.sku)+1;
-      const rank=pos?'第 '+pos+' 位 · '+(rows[pos-1].ad?'广告':'自然（未标广告）'):'本页未见';
+      const log=await saveRank(id,seed,term,rows,run,monitor?"手动":"发现");
       if(!monitor){
       const cache=await db.get(rows.map(r=>'official:'+r.sku));
       for(let r of rows){
@@ -113,7 +91,7 @@ async function run(monitor=false){
         if(match&&(!pool.has(r.sku)||pool.get(r.sku).sold==null&&r.sold!=null))pool.set(r.sku,match);
       }
       }
-      record.logs=[{display:true,term,rank,n:rows.length,time:Date.now(),run},...record.logs].slice(0,30);
+      record.logs=[log,...record.logs].slice(0,30);
       if(monitor)record.watchRun=run;
       else Object.assign(record,{benchmark:null,run,terms,rows:[...pool.values()].sort((a,b)=>b.score-a.score).slice(0,120)});
       await db.set({[id]:record});done++;draw();
@@ -170,7 +148,7 @@ $('lookupPool').onclick=async()=>{
   }
 };
 $('download').onclick=()=>wf.excel(visible.map(r=>({...r,label:category(r)+(low(r)?' · 低价':'')})));
-$('remove').onclick=async()=>{if(confirm('删除当前种子的竞品及排名记录？')){await db.remove(id);delete records[id];id=Object.keys(records)[0];show()}};
+$('remove').onclick=async()=>{if(confirm('删除当前种子的竞品及排名记录？')){await clearRanks(id);delete records[id];id=Object.keys(records)[0];show()}};
 id=Object.keys(records)[0];
 const seed=incoming && (await chrome.storage.session.get(incoming))[incoming];
 if(seed?.sku && incoming.startsWith('seed:')){

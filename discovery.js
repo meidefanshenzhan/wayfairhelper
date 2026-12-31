@@ -50,7 +50,7 @@ const discovery=(()=>{
       if(seen.has(link))continue;
       seen.add(link);
       const row=wf.read(card,link.href);
-      if(row?.sku)rows.push({...row,ad:/\bsponsored\b/i.test(card.innerText)||!!card.querySelector('[aria-label*="sponsored" i]')});
+      if(row?.sku)rows.push({...row,discount:card.innerText.match(/\b(\d{1,2})%\s*off\b/i)?.[1]||null,ad:/\bsponsored\b/i.test(card.innerText)||!!card.querySelector('[aria-label*="sponsored" i]')});
     }
     return rows;
   }
@@ -62,8 +62,7 @@ const discovery=(()=>{
 })();
 if(location.hostname==='www.wayfair.com' && !location.pathname.includes('/pdp/')){
   chrome.runtime.onMessage.addListener((m,s,reply)=>{
-    if(m?.research && s.url===chrome.runtime.getURL('desk.html') || m?.research && s.url?.startsWith(chrome.runtime.getURL('desk.html#'))){
-      const term=new URL(location.href).searchParams.get('keyword');
+    if(m?.research && s.id===chrome.runtime.id && (!s.tab || s.url?.split("#")[0]===chrome.runtime.getURL("desk.html"))){
       if(!discovery.matches(location.href,m.research))return reply({error:'搜索页已跳转，请检查登录或验证'});
       if(/captcha|verify you are human|access denied|just a moment/i.test(document.title)) return reply({error:'遇到访问验证，已停止'});
       reply({rows:discovery.cards()});

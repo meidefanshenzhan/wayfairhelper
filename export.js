@@ -23,10 +23,11 @@ async function download() {
   const [headers,...rows] = data;
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet('Wayfair',{views:[{state:'frozen',ySplit:1,xSplit:2}]});
-  const head = sheet.addRow(['主图',...headers]);
+  const historyOnly=headers[0]==="查询时间";
+  const head = sheet.addRow(historyOnly?headers:['主图',...headers]);
   head.height = 25;
   head.eachCell((cell,i)=>{
-    sheet.getColumn(i).width = [16,17,45,14,10,12,16,22,36,20,35][i-1] || 48;
+    sheet.getColumn(i).width = historyOnly?([25,18,36,14,25][i-1]||17):[16,17,45,14,10,12,16,22,36,20,35][i-1] || 48;
     cell.font = {bold:true,color:{argb:'FFFFFFFF'}};
     cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF642180'}};
   });
@@ -46,8 +47,8 @@ async function download() {
   await Promise.all(Array.from({length:Math.min(count,5)},worker));
   for (const [index, values] of rows.entries()) {
     progress.textContent = '正在写入第 '+(index+1)+' / '+rows.length+' 款';
-    const row = sheet.addRow(['',...values]);
-    row.height = headers.length > 10 ? 180 : 78;
+    const row = sheet.addRow(historyOnly?values:['',...values]);
+    row.height = historyOnly?22:headers.length > 10 ? 180 : 78;
     row.eachCell(cell => {
       cell.alignment = {vertical:'middle',wrapText:true};
       if (typeof cell.value === 'string' && /^https:\/\//.test(cell.value)) {
@@ -58,14 +59,14 @@ async function download() {
     if (base64) {
       const image = book.addImage({base64,extension:'jpeg'});
       sheet.addImage(image,{tl:{col:0.05,row:index+1.03},ext:{width:94,height:94},editAs:'oneCell'});
-    } else missing++;
+    } else if(!historyOnly)missing++;
   }
   const link = document.querySelector('a');
   link.href = URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   link.download = 'Wayfair-'+Date.now()+'.xlsx';
   link.hidden = false;
   link.click();
-  progress.textContent = '已导出 '+rows.length+' 款。'+(missing ? missing+' 张主图未嵌入，详见主图链接列。':'')+'可关闭本页。';
+  progress.textContent = '已导出 '+rows.length+(historyOnly?' 条记录。':' 款。')+(missing ? missing+' 张主图未嵌入，详见主图链接列。':'')+'可关闭本页。';
 }
 const progress = document.querySelector('#progress');
 download().catch(error=>progress.textContent=error.message);

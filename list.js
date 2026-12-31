@@ -130,7 +130,8 @@
     draw();
   }
   async function load() {
-    const data = await chrome.storage.local.get(null);
+    const db=chrome.storage.local;
+    const data=await db.get(db.getKeys?(await db.getKeys()).filter(k=>!k.startsWith("trend:")):null);
     estimates = data;
     saved = Object.fromEntries(Object.entries(data).filter(([k])=>k.startsWith('saved:')));
     if (desk) rows = Object.values(saved);
