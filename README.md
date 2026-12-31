@@ -1,10 +1,10 @@
 # Wayfair运营助手
 
-by 梅子壳 · Chrome 扩展 · v0.8.0
+by 梅子壳 · Chrome 扩展 · v0.8.1
 
 在 Wayfair 美国站浏览商品时，查看平台销量标记、估算供货价与利润、换算尺寸。搜索页支持筛选竞品、收藏和批量复制到 Excel 或 WPS。
 
-## [⬇ 点击下载最新版插件 ZIP](https://github.com/meidefanshenzhan/wayfairhelper/archive/refs/heads/main.zip)
+## [⬇ 点击下载最新版插件 ZIP](https://github.com/meidefanshenzhan/wayfairhelper/releases/latest/download/WayfairHelper.zip)
 
 [查看 Releases](https://github.com/meidefanshenzhan/wayfairhelper/releases/latest) · [更新已有插件](#更新和排查) · [买家账号与评论读取](#买家账号与评论读取) · [更新日志](CHANGELOG.md)
 
@@ -16,6 +16,10 @@ by 梅子壳 · Chrome 扩展 · v0.8.0
 4. 刷新已打开的 Wayfair 商品页。左下角出现「运营助手」即安装成功。查看完整评论可能需要登录 Wayfair 买家账号。
 
 ## 竞品发现与关键词位置
+
+- 修复类目正常跳转被误判、最近浏览轮播混入排名。按页面展示顺序分别记录综合、疑似自然和广告位置，旧版记录标记为未核实。
+- 工作台可单独保存每款商品的监控词并手动查询，不替换竞品列表。每次最多 3 组，未出现用 — 表示。
+- 改进默认搜索词、英美拼写和低价门槛。玩具收纳柜结合可识别的宽度、盒数和结构打分，支持按组分批补查平台销量。匹配分仅供初筛。
 
 - 商品页点击「寻找竞品」，自动从标题提取搜索词，在工作台逐组打开后台搜索页，可停止或修改关键词后重查。每次最多 3 组，按 SKU 去重，保留最多 120 款。
 - 按标题重合和价格分为直接竞品、低价竞品（至少便宜 20%）和相关候选，支持分组查看、收藏与带图导出。标题相似不保证同款。

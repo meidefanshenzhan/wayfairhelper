@@ -15,7 +15,10 @@ function show(){
   for(const [k,r] of Object.entries(records))$('history').add(new Option(r.seed.sku,k));
   $('history').value=id||'';
   record=records[id];
+  if(record&&!record.version)record.terms=discovery.queries(record.seed.name);
   $('seed').replaceChildren();
+  $('watch').value=(record?.watch||record?.terms||[]).join(', ');
+  $('track').disabled=!record;
   for(const k of ['go','terms','remove','filter','download'])$(k).disabled=!record;
   $('status').textContent='';
   $('terms').value=record?.terms.join(', ')||'';
@@ -31,12 +34,13 @@ function draw(){
   for(const g of groups)$('filter').add(new Option(g+' · '+rows.filter(r=>g===groups[0]||r.label===g).length,g));
   $('filter').value=chosen;
   visible=rows.filter(r=>chosen===groups[0]||r.label===chosen);
+  $('lookupPool').disabled=busy||!visible.some(r=>r.sold==null);
   $('download').disabled=!visible.length;
   for(const k of ['ranks','logs','matches'])$(k).replaceChildren();
   for(const log of record?.logs||[]){
-    const line=log.term+'　·　'+log.rank+'　·　已读取 '+log.n+' 款　'+new Date(log.time).toLocaleString();
+    const line=(log.rank.startsWith('综合')?'':'旧版未核实 · ')+log.term+'　·　'+log.rank+'　·　已读取 '+log.n+' 款　'+new Date(log.time).toLocaleString();
     append($('logs'),'div',line);
-    if(log.run===record.run)append($('ranks'),'div',line);
+    if(log.run===(record.watchRun||record.run))append($('ranks'),'div',line);
   }
   if(!visible.length)return;
   const table=append($('matches'),'table',''),head=table.insertRow();
@@ -45,7 +49,7 @@ function draw(){
     const tr=table.insertRow(),img=tr.insertCell();
     if(r.image)append(img,'img','').src=r.image;
     const cell=tr.insertCell();product(cell,{...r,image:''});cell.append(document.createElement('br'));
-    append(cell,'small',r.shared.join(' · '));
+    append(cell,'small','匹配 '+r.score+' 分 · '+r.shared.join(' · '));
     for(const v of [r.label,r.retail?'$'+r.retail:null,r.delta==null?null:r.delta+'%',r.sold==null?null:r.sold+(r.plus||''),r.rating,r.reviews])tr.insertCell().textContent=v??'—';
     const save=append(tr.insertCell(),'button','收藏');
     save.onclick=async()=>{await db.set({['saved:'+r.url]:r});save.textContent='已收藏'};
@@ -63,7 +67,7 @@ async function search(term){
       if(res?.error)throw Error(res.error);
       if(!res?.rows?.length)continue;
       last=res.rows;
-      const key=last.map(x=>x.sku).join();
+      const key=last.map(x=>x.sku+x.ad).join();
       stable=prev===key?stable+1:0;prev=key;
       if(stable>=3)break;
     }
@@ -71,16 +75,19 @@ async function search(term){
     return last;
   }finally{
     const now=await chrome.tabs.get(tab.id).catch(()=>null);
-    if(now&&!now.active && now.url===url.href)await chrome.tabs.remove(tab.id).catch(()=>{});
+    if(now&&!now.active && now.url && discovery.matches(now.url,term))await chrome.tabs.remove(tab.id).catch(()=>{});
   }
 }
-async function run(){
-  const terms=[...new Set($('terms').value.split(/[,，\n]/).map(x=>x.trim()).filter(Boolean))];
+async function run(monitor=false){
+  const terms=[...new Set($(monitor?'watch':'terms').value.split(/[,，\n]/).map(x=>x.trim()).filter(Boolean))];
   if(!terms.length||terms.length>3)return $('status').textContent='请填写 1 至 3 个搜索词组';
   if(busy)return;
   busy=true;cancel=false;
-  for(const k of ['terms','go','history','remove'])$(k).disabled=true;
+  for(const k of ['terms','go','history','remove','watch','track'])$(k).disabled=true;
   $('stop').hidden=false;
+  $('lookupPool').disabled=true;
+  if(!monitor)record.version=1;
+  if(monitor){record.watch=terms;await db.set({[id]:record})}
   const pool=new Map(),run=Date.now(),seed=record.seed;
   $('filter').value=groups[0];
   let done=0;
@@ -90,7 +97,9 @@ async function run(){
       const rows=await search(term);
       if(cancel)break;
       const ranks=[false,true].map(ad=>rows.filter(r=>r.ad===ad).findIndex(r=>r.sku===seed.sku)+1);
-      const rank=[ranks[0]?'非广告位约第 '+ranks[0]+' 位':'',ranks[1]?'广告第 '+ranks[1]+' 位':''].filter(Boolean).join(' / ')||'样本内未见';
+      const pos=rows.findIndex(r=>r.sku===seed.sku)+1;
+      const rank='综合 '+(pos||'—')+' / 自然约 '+(ranks[0]||'—')+' / 广告 '+(ranks[1]||'—');
+      if(!monitor){
       const cache=await db.get(rows.map(r=>'official:'+r.sku));
       for(let r of rows){
         if(r.sku===seed.sku)continue;
@@ -98,16 +107,50 @@ async function run(){
         const match=discovery.group(seed,r);
         if(match&&(!pool.has(r.sku)||pool.get(r.sku).sold==null&&r.sold!=null))pool.set(r.sku,match);
       }
+      }
       record.logs=[{term,rank,n:rows.length,time:Date.now(),run},...record.logs].slice(0,30);
-      Object.assign(record,{run,terms,rows:[...pool.values()].sort((a,b)=>b.score-a.score).slice(0,120)});
+      if(monitor)record.watchRun=run;
+      else Object.assign(record,{run,terms,rows:[...pool.values()].sort((a,b)=>b.score-a.score).slice(0,120)});
       await db.set({[id]:record});done++;draw();
     }
-    $('status').textContent=(cancel?'已停止':'完成')+' · '+done+' 组搜索 · '+record.rows.length+' 款候选（最多 120 款）';
+    $('status').textContent=(cancel?'已停止':'完成')+' · '+done+' 组搜索'+(monitor?' · 排名已记录':' · '+record.rows.length+' 款候选（最多 120 款）');
   }catch(e){$('status').textContent=e.message+'。保留已完成的结果。'}
-  finally{busy=false;$('stop').hidden=true;for(const k of ['terms','go','history','remove'])$(k).disabled=false}
+  finally{busy=false;draw();$('stop').hidden=true;for(const k of ['terms','go','history','remove','watch','track'])$(k).disabled=false}
 }
 $('history').onchange=()=>{id=$('history').value;show()};
-$('filter').onchange=draw;$('go').onclick=run;$('stop').onclick=()=>cancel=true;
+$('filter').onchange=draw;$('go').onclick=()=>run();$('track').onclick=()=>run(true);$('stop').onclick=()=>cancel=true;
+const checked=new Set();
+$('lookupPool').onclick=async()=>{
+  if(busy)return;
+  const queue=visible.filter(r=>r.sold==null&&!checked.has(r.sku)).slice(0,10);
+  if(!queue.length){checked.clear();$('status').textContent='本轮已查完，未显示不代表零销量。';return}
+  busy=true;cancel=false;
+  const token=crypto.randomUUID();
+  $('stop').hidden=false;
+  $('stop').onclick=()=>{cancel=true;chrome.runtime.sendMessage({cancel:token}).catch(()=>{})};
+  const controls=['history','remove','filter','go','track','lookupPool'];
+  controls.forEach(k=>$(k).disabled=true);
+  let hits=0;
+  try{
+    for(const r of queue){
+      if(cancel)break;
+      $('status').textContent='补查中 · '+r.sku;
+      const result=await chrome.runtime.sendMessage({lookup:r.url,sku:r.sku,token});
+      if(result==='stop')break;
+      checked.add(r.sku);
+      const k='official:'+r.sku,cache=(await db.get(k))[k];
+      Object.assign(r,wf.cached(r,cache));
+      if(r.sold!=null)hits++;
+    }
+    await db.set({[id]:record});
+    $('status').textContent='本次补到 '+hits+' 款平台销量';
+  }catch(e){$('status').textContent=e.message}
+  finally{
+    busy=false;controls.forEach(k=>$(k).disabled=false);
+    $('stop').hidden=true;$('stop').onclick=()=>cancel=true;draw();
+    $('lookupPool').textContent=visible.some(r=>r.sold==null&&!checked.has(r.sku))?'继续补查':'补查销量';
+  }
+};
 $('download').onclick=()=>wf.excel(visible);
 $('remove').onclick=async()=>{if(confirm('删除当前种子的竞品及排名记录？')){await db.remove(id);delete records[id];id=Object.keys(records)[0];show()}};
 id=Object.keys(records)[0];
@@ -116,7 +159,8 @@ if(seed?.sku && incoming.startsWith('seed:')){
   await chrome.storage.session.remove(incoming);
   history.replaceState(null,'',location.pathname);
   id='pool:'+seed.url;
-  records[id]={terms:discovery.queries(seed.name),rows:[],logs:[],...records[id],seed};
+  if(records[id] && !records[id].version)records[id].terms=discovery.queries(seed.name);
+  records[id]={version:1,terms:discovery.queries(seed.name),rows:[],logs:[],...records[id],seed};
   await db.set({[id]:records[id]});
 }
 show();

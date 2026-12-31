@@ -109,7 +109,7 @@ function mountCalculator(root) {
     mode();
   });
   el('discover').onclick=async()=>{
-    if(item && !await chrome.runtime.sendMessage({seed:item}).catch(()=>false))alert('无法打开竞品工作台，请重新加载插件');
+    if(item && !await chrome.runtime.sendMessage({seed:{...item,about:document.querySelector('[data-name=RomanceCopy],[data-clio-id^=\"RomanceCopy::\"]')?.textContent?.slice(0,1200)}}).catch(()=>false))alert('无法打开竞品工作台，请重新加载插件');
   };
   el('desk').onclick = ()=>chrome.runtime.sendMessage('desk');
   el('copy').onclick = ()=>wf.copy(el('copy'),[item],true);
