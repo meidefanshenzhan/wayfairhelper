@@ -1,4 +1,22 @@
-<!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><title>竞品工作台 · Wayfair运营助手</title>
-<body style="background:#faf8fc;margin:4vw">
-<script src="common.js"></script><script src="list.js"></script></body></html>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>竞品工作台 · Wayfair运营助手</title>
+<style>
+body{font:14px/1.6 system-ui;color:#2e253b;background:#f7f6fa;margin:3vw auto;width:94%;max-width:1320px}
+article{background:white;border:1px solid #e7e1ef;border-radius:16px;padding:22px;margin-bottom:24px}
+header,nav{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+h1{font-size:21px;margin:0 auto 0 0}button,input,select{font:inherit;padding:7px 12px;border:1px solid #dfd6eb;border-radius:8px;background:white;color:#652288}
+button{cursor:pointer}button:hover,#go{background:#702092;color:white}button:disabled{opacity:.5}
+input{flex:1;min-width:210px}p,small{color:#73657e}a{color:#692184;text-decoration:none}
+#seed{display:flex;align-items:center;gap:16px;margin:18px 0;background:#f7f3fb;padding:13px;border-radius:12px}
+img{width:65px;height:65px;object-fit:contain;border-radius:8px}#matches{overflow:auto;max-height:58vh}table{border-collapse:collapse;width:100%}td,th{padding:10px;text-align:left;border-bottom:1px solid #eeeaf2;white-space:nowrap}
+td:nth-child(2){white-space:normal;min-width:220px;max-width:400px}th{position:sticky;top:0;background:#faf9fc}
+summary{cursor:pointer;color:#702092}details{margin:15px 0}#status{font-weight:600;color:#642180}
+</style><body><article>
+<header><h1>竞品发现</h1><select id="history" aria-label="切换种子商品"></select><button id="remove">删除记录</button></header>
+<div id="seed"></div>
+<nav><input id="terms" placeholder="搜索词用逗号分隔，最多 3 组" aria-label="搜索词"><button id="go">重新搜索</button><button id="stop" hidden>停止</button></nav>
+<p id="status"></p><div id="ranks"></div>
+<details><summary>关键词位置记录与分组规则</summary><p>仅统计本次搜索中已加载、可识别的商品卡片，按页面顺序计数。广告依据 Sponsored 和广告链接识别，未标广告的位置仅供参考。未出现不代表未收录。每款保留最近 30 条搜索记录。</p>
+<div id="logs"></div><p>按 SKU 去重。标题中品类和关键词相符的商品归为直接竞品，其中售价低至少 20% 的单列为低价竞品。其余有一定重合的归为相关候选。分组仅供初筛，需核对图片、规格及套装数量。</p></details>
+<nav><select id="filter" aria-label="竞品分组"></select><button id="download">带图 Excel</button></nav>
+<div id="matches"></div></article>
+<script src="common.js"></script><script src="discovery.js"></script><script src="research.js"></script><script src="list.js"></script></body></html>

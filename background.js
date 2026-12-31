@@ -1,5 +1,12 @@
 importScripts('supply-worker.js');
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.seed?.sku && sender.url?.startsWith('https://www.wayfair.com/')) {
+    const key='seed:'+crypto.randomUUID();
+    chrome.storage.session.set({[key]:message.seed})
+      .then(()=>chrome.tabs.create({url:chrome.runtime.getURL('desk.html#'+key)}))
+      .then(()=>respond(true),()=>respond(false));
+    return true;
+  }
   if (message === 'desk') chrome.runtime.openOptionsPage();
   if (message?.exportRows) {
     const id = crypto.randomUUID();

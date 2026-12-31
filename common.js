@@ -160,11 +160,14 @@ const wf = (() => {
   function table(rows,detail) {
     const headers = ['SKU','商品','售价 USD','评分','评论数','5天销量','5天销售额估算 USD','链接','销量来源','主图链接'];
     const extra = detail ? listing() : null;
+    const grouped=rows.some(r=>r.label && r.shared);
+    if(grouped)headers.push('竞品分组','与种子价差','共同词');
     if (extra) headers.push('当前选项','变体选项','About This Product',...extra.features.map((_,i)=>'Feature '+(i+1)),'Specifications');
     const data = rows.map(item=>{
       const source = item.estimate ? '评论估算 '+item.estimate+'%' : item.sold == null ? '暂无' : item.source || '页面标记';
       const marked = n => n == null ? '' : item.plus ? n+'+' : n;
       const values = [item.sku,item.name,item.retail,item.rating,item.reviews,marked(item.sold),marked(item.revenue),item.url,source,item.image || ''];
+      if(grouped)values.push(item.label||'',item.delta==null?'':item.delta+'%',item.shared?.join(' / ')||'');
       if (extra) values.push(extra.selected,extra.variants,extra.about,...extra.features,extra.specs);
       return values;
     });

@@ -9,7 +9,7 @@ function mountCalculator(root) {
       .tools button {font-size:12px}
       output {display:block;color:#702092;font-weight:650;padding:4px 0}
     </style>
-    <div class="tools"><button id="copy">复制详情</button><button id="excel">带图 Excel</button><button id="save">☆ 收藏</button><button id="desk">工作台 ↗</button></div>
+    <div class="tools"><button id="copy">复制详情</button><button id="excel">带图 Excel</button><button id="save">☆ 收藏</button><button id="discover">寻找竞品</button><button id="desk">工作台</button></div>
     <details><summary>产品与包装规格</summary>
       <small id="dimensions" style="white-space:pre-line;line-height:1.9"></small>
     </details>
@@ -108,6 +108,9 @@ function mountCalculator(root) {
     for (const id of ['fx','multiple','mode','convert']) el(id).value = settings[id];
     mode();
   });
+  el('discover').onclick=async()=>{
+    if(item && !await chrome.runtime.sendMessage({seed:item}).catch(()=>false))alert('无法打开竞品工作台，请重新加载插件');
+  };
   el('desk').onclick = ()=>chrome.runtime.sendMessage('desk');
   el('copy').onclick = ()=>wf.copy(el('copy'),[item],true);
   el('excel').onclick = ()=>wf.excel([item],true);
@@ -139,7 +142,7 @@ function mountCalculator(root) {
       el('dimensions').textContent = '';
       calculate();
     }
-    el('excel').disabled = el('copy').disabled = el('save').disabled = !next;
+    el('excel').disabled = el('copy').disabled = el('save').disabled = el('discover').disabled = !next;
     if (!next) return null;
     const saleKey='official:'+next.sku;
     if (saleKey!==cacheKey) {
